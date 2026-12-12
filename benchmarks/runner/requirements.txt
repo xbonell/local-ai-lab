@@ -1,0 +1,3 @@
+huggingface_hub[hf_xet]==2.7.0
+pyyaml==6.0.4
+httpx==0.29.0

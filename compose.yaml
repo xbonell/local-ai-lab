@@ -1,0 +1,123 @@
+# local-ai-lab — containerized local LLM inference.
+# Engines are selected with profiles and must not run together (shared GPU):
+#   docker compose --profile lamq up -d       # LookAtMyQuant
+#   docker compose --profile llamacpp up -d   # llama.cpp
+# Use `make start ENGINE=...` rather than calling compose directly: it checks
+# the GPU is free and waits for health.
+
+name: local-ai-lab
+
+x-hardening: &hardening
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:size=2g,mode=1777
+  restart: "no"
+  stop_grace_period: 30s
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-gpu: &gpu
+  # CDI device (nvidia-container-toolkit + /etc/cdi/nvidia.yaml). No daemon.json change needed.
+  devices:
+    - nvidia.com/gpu=all
+
+x-api-port: &api-port
+  ports:
+    - "${API_HOST:-127.0.0.1}:${API_PORT:-18080}:8080"
+  # Stable in-network name: other compose projects join `local-ai-lab_default`
+  # (external network) and call http://inference:8080 whichever engine runs.
+  networks:
+    default:
+      aliases: [inference]
+
+secrets:
+  api_key:
+    # Written from LOCAL_API_KEY by scripts/lib.sh (mode 600, gitignored).
+    # File-based because compose rejects env secrets on read-only services.
+    file: ./secrets/api_key
+
+services:
+  lamq:
+    profiles: [lamq]
+    <<: [*hardening, *gpu, *api-port]
+    image: local-ai-lab/lamq:current
+    build:
+      context: engines/lookatmyquant
+      args:
+        LAMQ_REF: ada41de0b251c09397e29be3fc2c555fbd6c23c7
+    shm_size: 1g
+    environment:
+      LAMQ_MODEL: ${LAMQ_MODEL:?set LAMQ_MODEL in .env}
+      LAMQ_MODEL_REVISION: ${LAMQ_MODEL_REVISION:-}
+      LAMQ_ROUTER_MODE: ${LAMQ_ROUTER_MODE:-stock}
+      LAMQ_GLOBAL_KV: ${LAMQ_GLOBAL_KV:-auto}
+      LAMQ_REASONING_EFFORT: ${LAMQ_REASONING_EFFORT:-medium}
+      LAMQ_EXTRA_ARGS: ${LAMQ_EXTRA_ARGS:-}
+      CONTEXT_SIZE: ${CONTEXT_SIZE:-4096}
+      HF_HUB_OFFLINE: ${HF_OFFLINE:-1}
+    secrets: [api_key]
+    volumes:
+      - hf-cache:/data/hf
+      - kernel-cache:/data/cache
+    healthcheck:
+      # lamq requires auth even on /health
+      test: ["CMD", "python", "-c", "import urllib.request as u,sys; k=open('/run/secrets/api_key').read().strip(); r=u.urlopen(u.Request('http://127.0.0.1:8080/health',headers={'Authorization':'Bearer '+k}),timeout=5); sys.exit(0 if r.status==200 else 1)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 15m   # first start compiles Triton kernels and loads ~5 GB to VRAM
+
+  llamacpp:
+    profiles: [llamacpp]
+    <<: [*hardening, *gpu, *api-port]
+    image: local-ai-lab/llamacpp:current
+    build:
+      context: engines/llamacpp
+    environment:
+      LLAMACPP_MODEL: ${LLAMACPP_MODEL:?set LLAMACPP_MODEL in .env}
+      LLAMACPP_GPU_LAYERS: ${LLAMACPP_GPU_LAYERS:-}
+      LLAMACPP_N_CPU_MOE: ${LLAMACPP_N_CPU_MOE:-}
+      LLAMACPP_CPU_THREADS: ${LLAMACPP_CPU_THREADS:-6}
+      LLAMACPP_CACHE_TYPE: ${LLAMACPP_CACHE_TYPE:-q8_0}
+      LLAMACPP_EXTRA_ARGS: ${LLAMACPP_EXTRA_ARGS:-}
+      CONTEXT_SIZE: ${CONTEXT_SIZE:-4096}
+      MAX_CONCURRENT_REQUESTS: ${MAX_CONCURRENT_REQUESTS:-1}
+    secrets: [api_key]
+    volumes:
+      - gguf:/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 10m
+
+  # One-shot helper: model downloads and the benchmark client. Never holds the GPU.
+  tools:
+    profiles: [tools]
+    image: local-ai-lab/tools:current
+    build:
+      context: benchmarks/runner
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    environment:
+      HF_HOME: /data/hf
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      HF_HUB_ENABLE_HF_TRANSFER: "0"
+    secrets: [api_key]
+    volumes:
+      - hf-cache:/data/hf
+      - gguf:/models
+      - ./benchmarks:/work/benchmarks
+      - ./config:/work/config:ro
+
+volumes:
+  hf-cache:
+  gguf:
+  kernel-cache:

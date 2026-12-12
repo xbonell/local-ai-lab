@@ -1,0 +1,27 @@
+# Secrets and local configuration
+.env
+*.key
+secrets/
+
+# Model weights, caches, downloads (live in Docker volumes; never commit)
+*.gguf
+*.safetensors
+*.bin
+models/
+cache/
+.cache/
+
+# Generated benchmark output (reports are kept, raw results are not)
+benchmarks/results/*
+!benchmarks/results/.gitkeep
+
+# Logs and editor junk
+*.log
+logs/
+__pycache__/
+*.pyc
+.DS_Store
+.env.bak
+
+# machine-specific inventory (regenerate with: make preflight WRITE=1)
+docs/preflight-report.md

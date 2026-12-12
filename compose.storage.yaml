@@ -1,0 +1,10 @@
+# Optional override, applied by scripts/lib.sh only when MODEL_STORAGE_PATH is
+# set: stores GGUF files in a host directory instead of the `gguf` volume.
+# The directory must exist and be writable by uid 1000.
+volumes:
+  gguf:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MODEL_STORAGE_PATH}

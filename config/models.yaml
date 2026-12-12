@@ -1,0 +1,74 @@
+# Verified model catalogue (checked against the Hugging Face API on 2026-12-12).
+# Sizes are bytes reported by the Hub; resident figures are upstream manifest
+# estimates, NOT measurements on this machine (see benchmarks/reports/).
+#
+# kind: lamq   -> downloaded into the hf-cache volume at the pinned revision
+# kind: gguf   -> downloaded into the gguf volume under <repo>/<include dir>
+
+models:
+  lamq-5.3-split:
+    kind: lamq
+    repo: shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB
+    revision: 641679dd9570be3f8cc5b5413a25824a752cdeca
+    download_gb: 22.09
+    resident_est_gb: 5.30          # manifest peak_ram_est_gb (GPU weights 4.59 GB)
+    router_modes: [stock, balanced, fast]
+    runtime_min_version: "0.6.2"
+    notes: Hot experts + dense layers in VRAM; cold experts, BF16 embedding and n-gram table read via pread (page cache helps).
+
+  lamq-3.5-split:
+    kind: lamq
+    repo: shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-3.5-17.1GB
+    revision: 74eb1fbbc840858eb35ba496d12994561431c2fc
+    download_gb: 19.93
+    resident_est_gb: 3.50          # GPU weights 2.79 GB
+    router_modes: [stock, balanced, fast]
+    runtime_min_version: "0.6.2"
+
+  lamq-5.3-split-legacy:
+    kind: lamq
+    repo: shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-13.5GB
+    revision: 3683acc6ca30273e7b4d240f5998d0dc89250ba3
+    download_gb: 21.88
+    resident_est_gb: 4.78
+    router_modes: [stock, balanced, sweetspot, turbo]
+    notes: Older Dec-05 build, the only one with "sweetspot". Compatibility with current runtime unverified.
+
+  lamq-mtp:
+    kind: lamq
+    repo: shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-mtp
+    revision: 7cf7f0d15112f5cad4490372b5d62bc2093420af
+    download_gb: 0.37
+    notes: Native MTP head; opt-in on splits with LAMQ_EXTRA_ARGS="--mtp".
+
+  gguf-iq4xs:
+    kind: gguf
+    repo: unsloth/Qwen4-35B-A3B-GGUF
+    revision: 3260a77d6f04ad2a5b227b1915b6a1d148140fad
+    include: UD-IQ4_XS
+    first_shard: UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+    download_gb: 32.04
+
+  gguf-iq3xxs:
+    kind: gguf
+    repo: unsloth/Qwen4-35B-A3B-GGUF
+    revision: 3260a77d6f04ad2a5b227b1915b6a1d148140fad
+    include: UD-IQ3_XXS
+    first_shard: UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
+    download_gb: 28.73
+
+  gguf-q4km:
+    kind: gguf
+    repo: unsloth/Qwen4-35B-A3B-GGUF
+    revision: 3260a77d6f04ad2a5b227b1915b6a1d148140fad
+    include: UD-Q4_K_M
+    first_shard: UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf
+    download_gb: 35.18
+
+  gguf-q4kxl:
+    kind: gguf
+    repo: unsloth/Qwen4-35B-A3B-GGUF
+    revision: 3260a77d6f04ad2a5b227b1915b6a1d148140fad
+    include: UD-Q4_K_XL
+    first_shard: UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+    download_gb: 36.24
