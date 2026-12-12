@@ -64,7 +64,7 @@ model = "<model id>"
 ```
 
 ## Hermes / OpenClaw / Unimatrix / other OpenAI-compatible agents
-Set the OpenAI base URL, key and model id from the table above. For a Dockerized agent (for example the existing `helm-hermes` container) add the lab network to that project rather than publishing new ports:
+Set the OpenAI base URL, key and model id from the table above. For a Dockerized agent add the lab network to that project rather than publishing new ports:
 ```yaml
 services:
   hermes:
