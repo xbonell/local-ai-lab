@@ -29,7 +29,7 @@ Set `API_HOST=0.0.0.0` and restart. The API key is already required. Traffic is 
 
 ## Out-of-memory fallbacks
 LAMQ, in order: `LAMQ_GLOBAL_KV=q8_0` → `host_q8` → `CONTEXT_SIZE=2048` → switch to the 3.5 split (`config/profiles/lamq-3.5-stock.env`) → close GPU-heavy desktop apps (browsers with hardware acceleration).
-llama.cpp: let `--fit` decide (leave GPU_LAYERS/N_CPU_MOE empty), raise the margin with `LLAMACPP_EXTRA_ARGS="--fit-target 1536"`, or raise `LLAMACPP_N_CPU_MOE`.
+llama.cpp: drop to `-ub 512` (remove `-b 2048 -ub 2048`), drop `--spec-type draft-mtp`, let `--fit` decide (leave GPU_LAYERS/N_CPU_MOE empty), raise the margin with `LLAMACPP_EXTRA_ARGS="--fit-target 1536"`, or raise `LLAMACPP_N_CPU_MOE`.
 
 ## Larger GPUs
 Nothing assumes 8 GB. With 24 GB or more, use the whole LAMQ packs (`…-11.8GB`, `…-14.0GB`, `…-18.6GB`; add them to models.yaml with a verified revision) or let llama.cpp `--fit` keep more experts on the GPU. See `config/profiles/gpu-24gb.env`. Multi-GPU: CDI exposes `nvidia.com/gpu=all`, and llama.cpp splits automatically (`--split-mode`). LAMQ CUDA uses one device (`--device cuda:N`).

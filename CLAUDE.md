@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 Containerized local LLM inference lab: Qwen4-35B-A3B on an 8 GB RTX 3060 Ti (64 GB RAM). There are two interchangeable engines behind one OpenAI/Anthropic-compatible API on `127.0.0.1:${API_PORT:-18080}`:
 - `lamq`: LookAtMyQuant, built from a pinned git commit.
-- `llamacpp`: the official llama.cpp server image, pinned by digest. This is the default and the recommended engine; see `docs/results.md`.
+- `llamacpp`: the official llama.cpp server image, pinned by digest. This is the default and the recommended engine; see `docs/results.md`. The default profile `llamacpp-iq4xs-32k` enables MTP speculative decoding and 2048 batches. Check any new tuning against those measured numbers.
 
 Everything runs in Docker. Python, torch and the inference engines live only inside images and never on the host.
 

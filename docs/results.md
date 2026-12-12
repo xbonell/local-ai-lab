@@ -4,7 +4,23 @@ Everything below was **measured** on this workstation with `scripts/benchmark.sh
 
 Conditions: greedy decoding (temp 0, seed 1234), `reasoning_effort=low` unless the case sets another, one request at a time, page cache warm (model files resident in RAM), desktop running (about 0.6–0.7 GB VRAM).
 
-## Performance
+## Optimized default (measured 2026-12-12, evening)
+After the comparison below, llama.cpp was tuned further. Two changes gave real gains; everything else stayed within run-to-run noise.
+
+| Setting | Decode, code (400 tok) | Decode, prose | Prefill (10K prompt) | Peak VRAM |
+|---|---|---|---|---|
+| Baseline (`--fit`, 6 threads, q8_0 KV) | 44.7 tok/s | 44.4 | 725 tok/s | 6.96 GB |
+| + MTP speculative decoding (`--spec-type draft-mtp`) | **64.9** (82% draft acceptance) | 48.1 (51%) | 599 | 7.20 GB |
+| + `-b 2048 -ub 2048` (**new default**) | 60–63 | 44–46 | **1,310** | 7.24 GB |
+| + `-b 4096 -ub 4096` (opt-in profile `llamacpp-iq4xs-32k-maxprefill`) | 57 | 42 | 1,614 | 7.54 GB |
+
+- **MTP** uses the multi-token-prediction head that the unsloth GGUF already ships, so no extra download is needed. Verification keeps the output identical to the target model. The gain depends on content: about +40% on code, under +10% on free prose. Draft length 3 (the default) beat 2, 4 and 5.
+- **Larger physical batches** roughly double prompt processing, because expert weights held in host RAM are streamed to the GPU once per batch instead of once per 512 tokens.
+- **Full suite on the new default:** 16/16 checks, 0 failed requests. On the 2.7K prompt, first token in 1.6 s (was 2.8 s), cold prefill 964 tok/s (was 515), decode 48 tok/s. 32K needle: 5/5; a fresh 25.5K prompt gets its first token in 18.3 s (was 32.2 s) at 1,395 tok/s prefill, with decode 52 tok/s (was 35.5).
+- **No gain (within noise):** f16 KV cache (slightly slower), pinning to P-cores (`-C 0x555 --cpu-strict 1`), `--poll 100`, `-tb 12`, `--fit-target 512` (uses 0.5 GB more VRAM, no clear gain; the 1 GB margin is kept for safety).
+- **Noise:** draft acceptance varied 0.72–0.82 between identical runs, so decode differences under about 5 tok/s are not significant.
+
+## Performance (initial engine comparison)
 | Engine / config | Load | Prefill (2.7K-token prompt) | Time to first token, 2.7K prompt | Decode | Peak VRAM | Host RAM used (peak) | GPU util (avg) | Engine CPU |
 |---|---|---|---|---|---|---|---|---|
 | LAMQ 5.3 split, stock | 10–21 s | ~53 tok/s | ~52 s | **4.2 tok/s** | 6.6 GB | 14.2 GB | 43% | 1 core (100%) |
@@ -57,7 +73,7 @@ A 13-item suite is a smoke-level comparison, not a quality ranking. Both runs ar
 | `reasoning_effort` values | none…max | Qwen4 template accepts low / high / xhigh only |
 
 ## Recommendation for this workstation
-**llama.cpp + unsloth UD-IQ4_XS with `--fit` placement, 6 threads, KV q8_0, `CONTEXT_SIZE=32768`** (`make profile P=llamacpp-iq4xs-32k`). It is about 10× faster decode and 10× faster prefill than LAMQ, passes every check, and handles 64K context in under 7 GB of VRAM.
+**llama.cpp + unsloth UD-IQ4_XS with `--fit` placement, 6 threads, KV q8_0, MTP speculative decoding, 2048 batches, `CONTEXT_SIZE=32768`** (`make profile P=llamacpp-iq4xs-32k`). It is 10–15× faster decode and over 20× faster prefill than LAMQ, passes every check, and stays at about 7.2 GB of VRAM.
 
 LookAtMyQuant works on the 3060 Ti and stays a supported engine (`make start ENGINE=lamq`). Its CUDA split runtime is bound by a single Python thread (one core at 100%, GPU about 42% busy), so router modes only change speed by about 10%. This matches upstream's own CUDA split figures (H100: 3.4–3.7 tok/s). Its advantage is a lower VRAM floor, which does not matter on this GPU because llama.cpp's `--fit` fits in the same budget.
 
@@ -68,7 +84,7 @@ Not downloaded, because results did not justify it: LAMQ 3.5 split (same single-
 2. **LAMQ CUDA split is CPU-bound:** a single Python thread limits it. Not fixable by configuration. Track upstream. `ninja` and nvcc are missing in the image, so the CUDA FWHT kernel falls back to Triton (impact unmeasured, probably minor next to the Python bottleneck).
 3. **LAMQ prompt caching off:** upstream disables it when auth is on or the bind is not loopback, which a container requires. A host-network, loopback-only profile is possible if needed.
 4. **LAMQ `response_format` unsupported;** forced `tool_choice` returns HTTP 400 (upstream docs).
-5. **llama.cpp** ignores the GGUF's MTP layer (`blk.40`, unused), so no speculative decoding. The `--spec-*` / MTP GGUF options were not evaluated.
+5. **MTP speculative decoding** is on by default. It costs about 9% prefill and about 0.25 GB VRAM. Remove `--spec-type draft-mtp` from `LLAMACPP_EXTRA_ARGS` if VRAM is tight. Context-scaling figures below predate it; only the 32K point was re-measured.
 6. **Cold page cache:** all numbers are warm. After a reboot the first requests read the model from NVMe. A true cold measurement needs `drop_caches` (host-wide; not run without approval).
 7. Larger-GPU profiles (`gpu-24gb.env`) are untested placeholders.
 8. Client integrations (Claude Code, OpenCode, Codex, Hermes) are documented but not exercised end-to-end.
