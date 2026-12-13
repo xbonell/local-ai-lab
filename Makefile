@@ -4,7 +4,7 @@ ENGINE ?= $(shell grep -E '^ENGINE=' .env 2>/dev/null | cut -d= -f2 || echo lamq
 ENGINE := $(or $(ENGINE),lamq)
 S := scripts
 
-.PHONY: help preflight setup doctor profile build start stop restart status logs gpu download \
+.PHONY: help preflight setup doctor profile build start stop restart status logs gpu download eval \
         benchmark report smoke update rollback uninstall uninstall-full portless portless-remove
 
 help: ## list targets
@@ -40,6 +40,9 @@ smoke: ## API smoke tests against running engine
 	@tests/smoke/smoke.sh
 benchmark: ## benchmark running ENGINE (PROFILE=<label> SUITE=perf|quality|all)
 	@$(S)/benchmark.sh $(ENGINE) $(or $(PROFILE),default) $(or $(SUITE),all)
+eval: ## HumanEval+ pass@1 on running engine (PROFILE=<label>, LIMIT=N; CANONICAL=1 self-check)
+	@if [ "$(CANONICAL)" = 1 ]; then scripts/eval-humaneval.sh --canonical; else LIMIT=$(LIMIT) scripts/eval-humaneval.sh $(or $(PROFILE),default); fi
+
 report: ## build markdown report from benchmarks/results
 	@$(S)/report.sh
 

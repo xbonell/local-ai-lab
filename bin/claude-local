@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# claude against the local-ai-lab API (see scripts/local-agent.sh)
+exec "$(dirname "$(readlink -f "$0")")/../scripts/local-agent.sh" claude "$@"

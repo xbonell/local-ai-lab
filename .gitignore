@@ -25,3 +25,4 @@ __pycache__/
 
 # machine-specific inventory (regenerate with: make preflight WRITE=1)
 docs/preflight-report.md
+benchmarks/data/

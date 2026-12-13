@@ -34,7 +34,16 @@ curl http://127.0.0.1:18080/v1/chat/completions \
 | `scripts/` | preflight, setup, doctor, start/stop/status, download, benchmark, update/rollback, uninstall |
 | `benchmarks/` | prompt suites, runner, raw results (gitignored), reports |
 | `tests/smoke/` | API smoke tests |
-| `docs/` | architecture, installation, configuration, benchmarking, integrations, troubleshooting, host changes, decisions, results |
+| `bin/` | `claude-local`, `codex-local`, `opencode-local` agent wrappers |
+| `docs/` | architecture, installation, configuration, benchmarking, integrations, troubleshooting, host changes, decisions, results, usage |
 
 ## Status and results
-See `docs/results.md` for measured performance, the recommended configuration and open issues. Host modifications: `docs/host-changes.md`.
+Measured on an RTX 3060 Ti 8 GB with the default profile (llama.cpp, Qwen4-35B-A3B UD-IQ4_XS, MTP, 32K context):
+- **Speed:** decode about 60–65 tok/s on code and 44–48 on prose; prefill about 1,300 tok/s; peak VRAM about 7.2 GB.
+- **HumanEval+ pass@1:** 89.6%.
+- **Agents:** Claude Code, Codex and OpenCode complete real coding tasks against the local API.
+- **LookAtMyQuant:** works, but is CPU-bound at about 4–5 tok/s on this GPU.
+
+Launch an agent on the local model from any repo with `bin/claude-local`, `bin/codex-local` or `bin/opencode-local`. When to use it, and when not: `docs/usage.md`.
+
+See `docs/results.md` (summary of findings first) for all measurements, the recommended configuration and open issues. Host modifications: `docs/host-changes.md`.

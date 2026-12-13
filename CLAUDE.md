@@ -19,8 +19,10 @@ make build ENGINE=llamacpp          # builds :candidate → promotes to :current
 make start ENGINE=llamacpp          # ENGINE defaults to .env value
 make smoke                          # tests/smoke/smoke.sh against the running engine
 make benchmark PROFILE=<label> SUITE=perf|quality|all|needle
+make eval PROFILE=<label>           # HumanEval+ pass@1 (graded in network-less sandbox); CANONICAL=1 = harness self-check
 make report                         # benchmarks/reports/<date>.md from all results
 make stop
+bin/claude-local -p "…"              # agent wrappers (claude/codex/opencode) → scripts/local-agent.sh; auto-start engine, isolated agent config dirs
 ```
 - No unit test suite or linter exists. Verify a change with `make smoke` against a running engine, plus `bash -n scripts/*.sh`.
 - To run a single benchmark case or a custom bench, call the tools container directly: `docker compose --profile tools run --rm --no-deps tools python /opt/lab/bench.py --help`. Check `scripts/benchmark.sh` for the exact invocation and env.

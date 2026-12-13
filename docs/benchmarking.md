@@ -25,3 +25,18 @@ About 15 items cannot establish overall model quality. The suite is a smoke-leve
 
 ## Output
 `benchmarks/results/<ts>-<engine>-<label>/`: `meta.json`, `requests.jsonl`, `samples.csv`, `code/`, `code_results.jsonl`, `client.log`, `summary.json|md`. Raw results are gitignored. Reports in `benchmarks/reports/` are committed.
+
+## HumanEval+ (`make eval`)
+164 Python problems from [`evalplus/humanevalplus`](https://huggingface.co/datasets/evalplus/humanevalplus) (Apache-2.0), pinned to revision `d32357cf`. They are graded with EvalPlus's extended tests, which are much stricter than the original HumanEval.
+
+```bash
+make eval CANONICAL=1                # harness self-check: reference solutions must pass (163/163)
+make eval PROFILE=<label> LIMIT=5    # quick trial
+make eval PROFILE=<label>            # full run, about 11 min on the default llama.cpp profile
+```
+- Greedy decoding (temp 0, seed 1234), `reasoning_effort=low` (`BENCH_REASONING` overrides), 4096 max tokens. One attempt per problem, so the score is pass@1.
+- **Generation:** `benchmarks/runner/humaneval.py` runs in the tools container and writes one program per problem: the solution plus the dataset's `check()`.
+- **Grading:** `benchmarks/sandbox/grade.py` runs all programs in `local-ai-lab/sandbox` (python + numpy). The container has no network, a read-only root, no capabilities, runs as uid 65534 with 1 GiB of memory, and allows 30 s per problem.
+- **Excluded:** `HumanEval/32`, because its dataset test crashes even on the reference solution.
+- **Contamination:** HumanEval is old and very likely in the model's training data. Use the score to compare configurations and quantizations of the same model, not as an absolute capability claim.
+- **Output:** `benchmarks/results/<run>-humaneval/` with `generations.jsonl`, `grades.jsonl` and `summary.json` (pass@1, truncations, timeouts, median decode speed and MTP acceptance). The dataset is cached in `benchmarks/data/` (gitignored).
